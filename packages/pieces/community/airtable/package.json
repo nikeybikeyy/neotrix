@@ -1,0 +1,7 @@
+{
+  "name": "@neotrix/piece-airtable",
+  "version": "0.6.0",
+  "dependencies": {
+    "airtable": "0.11.6"
+  }
+}

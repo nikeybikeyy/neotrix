@@ -1,0 +1,230 @@
+import { QuestionMarkCircledIcon } from '@radix-ui/react-icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { t } from 'i18next';
+import { ChevronDown, HistoryIcon, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  createSearchParams,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
+
+import {
+  ChatDrawerSource,
+  RightSideBarType,
+  useBuilderStateContext,
+} from '@/app/builder/builder-hooks';
+import { PageHeader } from '@/components/custom/page-header';
+import { useEmbedding } from '@/components/embed-provider';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
+import EditableText from '@/components/ui/editable-text';
+import { HomeButton } from '@/components/ui/home-button';
+import { flowHooks } from '@/features/flows/lib/flow-hooks';
+import { foldersHooks } from '@/features/folders/lib/folders-hooks';
+import { useAuthorization } from '@/hooks/authorization-hooks';
+import { flagsHooks } from '@/hooks/flags-hooks';
+import { getProjectName, projectHooks } from '@/hooks/project-hooks';
+import { authenticationSession } from '@/lib/authentication-session';
+import { useNewWindow } from '@/lib/navigation-utils';
+import { cn, NEW_FLOW_QUERY_PARAM } from '@/lib/utils';
+import {
+  NtFlagId,
+  FlowOperationType,
+  FlowVersionState,
+  Permission,
+  supportUrl,
+  UncategorizedFolderId,
+} from '@neotrix/shared';
+
+import FlowActionMenu from '../../components/flow-actions-menu';
+
+import { BuilderFlowStatusSection } from './flow-status';
+
+export const BuilderHeader = () => {
+  const [queryParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const openNewWindow = useNewWindow();
+  const { data: showSupport } = flagsHooks.useFlag<boolean>(
+    NtFlagId.SHOW_COMMUNITY,
+  );
+
+  const hasPermissionToReadRuns = useAuthorization().checkAccess(
+    Permission.READ_FLOW,
+  );
+  const [
+    flow,
+    flowVersion,
+    moveToFolderClientSide,
+    applyOperation,
+    setRightSidebar,
+    setChatDrawerOpenSource,
+  ] = useBuilderStateContext((state) => [
+    state.flow,
+    state.flowVersion,
+    state.moveToFolderClientSide,
+    state.applyOperation,
+    state.setRightSidebar,
+    state.setChatDrawerOpenSource,
+  ]);
+
+  const { embedState } = useEmbedding();
+  const { project } = projectHooks.useCurrentProject();
+
+  const { data: folderData } = foldersHooks.useFolder(
+    flow.folderId ?? UncategorizedFolderId,
+  );
+
+  const isLatestVersion =
+    flowVersion.state === FlowVersionState.DRAFT ||
+    flowVersion.id === flow.publishedVersionId;
+  const [isEditingFlowName, setIsEditingFlowName] = useState(false);
+  useEffect(() => {
+    setIsEditingFlowName(queryParams.get(NEW_FLOW_QUERY_PARAM) === 'true');
+  }, []);
+
+  const goToFlowsPage = () => {
+    navigate({
+      pathname: authenticationSession.appendProjectRoutePrefix('/flows'),
+      search: createSearchParams({
+        folderId: folderData?.id ?? UncategorizedFolderId,
+      }).toString(),
+    });
+  };
+
+  const titleContent = (
+    <Breadcrumb>
+      <BreadcrumbList>
+        {!embedState.disableNavigationInBuilder && (
+          <>
+            <BreadcrumbItem>
+              <BreadcrumbLink
+                onClick={goToFlowsPage}
+                className="cursor-pointer text-base"
+              >
+                {getProjectName(project)}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+          </>
+        )}
+        {!embedState.hideFlowNameInBuilder && (
+          <BreadcrumbItem>
+            <BreadcrumbPage>
+              <div
+                className={cn('flex items-center gap-1 text-base', {
+                  'max-w-[500px]': !isEditingFlowName,
+                })}
+              >
+                <EditableText
+                  className="hover:cursor-text"
+                  value={flowVersion.displayName}
+                  readonly={!isLatestVersion}
+                  onValueChange={(value) => {
+                    applyOperation(
+                      {
+                        type: FlowOperationType.CHANGE_NAME,
+                        request: {
+                          displayName: value,
+                        },
+                      },
+                      () => {
+                        flowHooks.invalidateFlowsQuery(queryClient);
+                      },
+                    );
+                  }}
+                  isEditing={isEditingFlowName}
+                  setIsEditing={setIsEditingFlowName}
+                  tooltipContent=""
+                />
+                <FlowActionMenu
+                  onVersionsListClick={() => {
+                    setRightSidebar(RightSideBarType.VERSIONS);
+                  }}
+                  insideBuilder={true}
+                  flow={flow}
+                  flowVersion={flowVersion}
+                  readonly={!isLatestVersion}
+                  onDelete={goToFlowsPage}
+                  onRename={() => {
+                    setIsEditingFlowName(true);
+                  }}
+                  onMoveTo={(folderId) => moveToFolderClientSide(folderId)}
+                  onDuplicate={() => {}}
+                >
+                  <Button
+                    variant="ghost"
+                    className="size-6 flex items-center justify-center"
+                  >
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  </Button>
+                </FlowActionMenu>
+              </div>
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        )}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+
+  const rightContent = (
+    <div className="flex items-center justify-center gap-2">
+      {showSupport && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="gap-2 px-3 text-muted-foreground hover:text-foreground h-8"
+          onClick={() => openNewWindow(supportUrl)}
+        >
+          <QuestionMarkCircledIcon className="w-4 h-4"></QuestionMarkCircledIcon>
+          {t('Support')}
+        </Button>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => setChatDrawerOpenSource(ChatDrawerSource.TEST_FLOW)}
+        className="gap-2 px-3 h-8 border-cyan-500/20 bg-cyan-50/50 text-cyan-600 hover:text-cyan-700 hover:bg-cyan-100 hover:border-cyan-500/30 transition-all shadow-sm"
+      >
+        <Sparkles className="w-3.5 h-3.5 fill-cyan-500/20" />
+        {t('Simulate')}
+      </Button>
+      {hasPermissionToReadRuns && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setRightSidebar(RightSideBarType.RUNS)}
+          className="gap-2 px-3 text-muted-foreground hover:text-foreground h-8"
+        >
+          <HistoryIcon className="w-4 h-4" />
+          {t('History')}
+        </Button>
+      )}
+
+      <div className="mx-2 h-4 w-[1px] bg-border/60"></div>
+
+      <BuilderFlowStatusSection></BuilderFlowStatusSection>
+    </div>
+  );
+
+  const leftContent = embedState.isEmbedded ? <HomeButton /> : null;
+
+  return (
+    <PageHeader
+      title={titleContent}
+      rightContent={rightContent}
+      leftContent={leftContent}
+      showBorder={true}
+      className="select-none bg-slate-950/80 backdrop-blur-md border-b border-white/5"
+      hideSidebarTrigger={embedState.isEmbedded}
+    />
+  );
+};

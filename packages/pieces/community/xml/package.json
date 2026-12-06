@@ -1,0 +1,7 @@
+{
+  "name": "@neotrix/piece-xml",
+  "version": "0.1.10",
+  "dependencies": {
+    "json2xml": "0.1.3"
+  }
+}

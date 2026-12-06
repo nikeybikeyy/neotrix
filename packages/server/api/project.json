@@ -1,0 +1,189 @@
+{
+  "name": "server-api",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/server/api/src",
+  "projectType": "application",
+  "tags": [],
+  "implicitDependencies": ["engine"],
+  "targets": {
+    "build-base": {
+      "executor": "@nx/esbuild:esbuild",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "external": ["@electric-sql/pglite", "sqlite3", "isolated-vm", "unist-util-is", "mdast-util-gfm"],
+        "main": "packages/server/api/src/main.ts",
+        "additionalEntryPoints": [
+          "packages/server/api/src/workers/ts-worker.js",
+          "packages/server/api/src/workers/pino-worker.js"
+        ],
+        "outputPath": "dist/packages/server/api",
+        "tsConfig": "packages/server/api/tsconfig.app.json",
+        "platform": "node",
+        "format": ["cjs"],
+        "bundle": true,
+        "sourcemap": true,
+        "generatePackageJson": true,
+        "assets": [
+          {
+            "glob": "README.md",
+            "input": "packages/server/api",
+            "output": "."
+          },
+          "packages/server/api/src/assets"
+        ],
+        "generateLockfile": false,
+        "clean": true
+      },
+      "configurations": {
+        "development": {
+          "minify": false
+        },
+        "production": {
+          "minify": false
+        }
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "nx run server-api:build-base",
+          "powershell -Command \"New-Item -ItemType Directory -Force -Path dist/packages/server/api/lib\"",
+          "powershell -Command \"Copy-Item -Path dist/packages/server/api/workers/ts-worker.cjs -Destination dist/packages/server/api/lib/worker.js -Force\"",
+          "powershell -Command \"Copy-Item -Path dist/packages/server/api/workers/pino-worker.cjs -Destination dist/packages/server/api/worker.js -Force\"",
+          "powershell -Command \"Copy-Item -Path node_modules/pino/favicon.ico -Destination dist/packages/server/api/favicon.ico -Force\""
+        ],
+        "parallel": false
+      }
+    },
+    "serve": {
+      "executor": "@nx/js:node",
+      "options": {
+        "buildTarget": "server-api:build",
+        "host": "0.0.0.0",
+        "inspect": false
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "server-api:build:production"
+        }
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "outputs": ["{options.outputFile}"],
+      "options": {
+        "lintFilePatterns": ["packages/server/api/**/*.ts"]
+      }
+    },
+    "test-unit": {
+      "executor": "@nx/jest:jest",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "options": {
+        "jestConfig": "packages/server/api/jest.config.ts",
+        "passWithNoTests": false,
+        "bail": true,
+        "testPathPatterns": ["packages/server/api/test/unit"]
+      }
+    },
+    "test-ce-command": {
+      "executor": "@nx/jest:jest",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "options": {
+        "jestConfig": "packages/server/api/jest.config.ts",
+        "passWithNoTests": false,
+        "bail": true,
+        "testPathPatterns": ["packages/server/api/test/integration/ce"]
+      }
+    },
+    "test-cloud-command": {
+      "executor": "@nx/jest:jest",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "options": {
+        "jestConfig": "packages/server/api/jest.config.ts",
+        "passWithNoTests": false,
+        "bail": true,
+        "testPathPatterns": ["packages/server/api/test/integration/cloud"]
+      }
+    },
+    "test-ee-command": {
+      "executor": "@nx/jest:jest",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "options": {
+        "jestConfig": "packages/server/api/jest.config.ts",
+        "passWithNoTests": false,
+        "bail": true,
+        "testPathPatterns": ["packages/server/api/test/integration/ee"]
+      }
+    },
+    "test-ee": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "export $(cat packages/server/api/.env.tests | xargs) && NODE_OPTIONS='--experimental-vm-modules' NT_EDITION=ee nx test-ee-command server-api --output-style stream-without-prefixes"
+        ],
+        "parallel": false
+      }
+    },
+    "test-ce": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "nx build server-api",
+          "export $(cat packages/server/api/.env.tests | xargs) && NODE_OPTIONS='--experimental-vm-modules' NT_EDITION=ce nx test-ce-command server-api --output-style stream-without-prefixes"
+        ],
+        "parallel": false
+      }
+    },
+    "test-cloud": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "nx build server-api",
+          "export $(cat packages/server/api/.env.tests | xargs) && NODE_OPTIONS='--experimental-vm-modules' NT_EDITION=cloud nx test-cloud-command server-api --output-style stream-without-prefixes"
+        ],
+        "parallel": false
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "nx test-ee server-api",
+          "nx test-ce server-api",
+          "nx test-cloud server-api"
+        ],
+        "parallel": true
+      }
+    },
+    "test:docker": {
+      "command": "UID=\"$(id -u)\" GID=\"$(id -g)\" docker compose --profile full -f docker-compose.test.yml up --exit-code-from app --attach app"
+    },
+    "db": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "ts-node -r tsconfig-paths/register -P packages/server/api/tsconfig.app.json ./node_modules/typeorm/cli.js"
+      }
+    },
+    "db-migration": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx db server-api -- migration:generate -p -d packages/server/api/src/app/database/migration-data-source.ts packages/server/api/src/app/database/migration/postgres/{args.name} {args.flags}"
+      }
+    },
+    "check-migrations": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "echo '🔍 Checking for schema changes without migrations...'",
+          "export $(cat packages/server/api/.env.tests | xargs) && export NT_DEV_PIECES='' && export NT_ENVIRONMENT=dev && NT_EDITION=ce && nx db server-api -- migration:run -d packages/server/api/src/app/database/migration-data-source.ts > /dev/null 2>&1",
+          "echo 'Checking for schema drift...'",
+          "export $(cat packages/server/api/.env.tests | xargs) && export NT_DEV_PIECES='' && export NT_ENVIRONMENT=dev && NT_EDITION=ce && nx db-migration server-api --flags='--dryrun --check' || (echo '' && echo '❌ ERROR: Schema changes detected without corresponding migration!' && echo '' && echo 'The PR contains database schema changes without corresponding migration.' && echo 'Please generate a migration using:' && echo '  nx db-migration server-api --name=<DESCRIPTIVE_NAME>' && echo '' && echo 'For more information, see: docs/handbook/engineering/playbooks/database-migration.mdx' && echo '' && exit 1)",
+          "echo '✅ No missing migrations detected'"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

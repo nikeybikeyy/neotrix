@@ -1,0 +1,7 @@
+{
+  "name": "@neotrix/piece-dimo",
+  "version": "0.3.0",
+  "dependencies": {
+    "ethers": "6.15.0"
+  }
+}

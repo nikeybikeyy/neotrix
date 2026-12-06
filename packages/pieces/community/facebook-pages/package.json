@@ -1,0 +1,5 @@
+{
+  "name": "@neotrix/piece-facebook-pages",
+  "version": "0.2.0",
+  "main": "../../../../dist/packages/pieces/community/facebook-pages/src/index.js"
+}

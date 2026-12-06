@@ -1,0 +1,47 @@
+import { NtId, Field, FieldState, FieldType, PopulatedTable, TableAutomationStatus } from '@neotrix/shared'
+import { faker } from '@faker-js/faker'
+
+export const tableGenerator = {
+    simpleTable(table: Partial<PopulatedTable>): PopulatedTable {
+        const tableId = ntId()
+        return {
+            id: tableId,
+            name: faker.lorem.word(),
+            externalId: table.externalId ?? ntId(),
+            fields: table.fields ?? [
+                tableGenerator.generateRandomField(tableId),
+                tableGenerator.generateRandomField(tableId),
+            ],
+            projectId: ntId(),
+            created: faker.date.recent().toISOString(),
+            updated: faker.date.recent().toISOString(),
+            status: table.status ?? TableAutomationStatus.ENABLED,
+            trigger: table.trigger ?? null,
+        }
+    },
+    generateRandomField(tableId: string): Field {
+        return {
+            id: ntId(),
+            projectId: ntId(),
+            created: faker.date.recent().toISOString(),
+            updated: faker.date.recent().toISOString(),
+            tableId,
+            name: faker.lorem.word(),
+            type: FieldType.TEXT,
+            externalId: ntId(),
+        }
+    },
+    generateRandomDropdownField(): FieldState {
+        return {
+            name: faker.lorem.word(),
+            type: FieldType.STATIC_DROPDOWN,
+            externalId: ntId(),
+            data: {
+                options: [
+                    { value: faker.lorem.word() },
+                    { value: faker.lorem.word() },
+                ],
+            },
+        }
+    },
+} 

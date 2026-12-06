@@ -1,0 +1,9 @@
+{
+  "name": "@neotrix/piece-openai",
+  "version": "0.7.1",
+  "main": "../../../../dist/packages/pieces/community/openai/src/index.js",
+  "dependencies": {
+    "tiktoken": "1.0.11",
+    "openai": "4.67.1"
+  }
+}

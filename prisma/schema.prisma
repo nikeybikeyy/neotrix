@@ -1,0 +1,1315 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector, pg_trgm, uuidOssp(map: "uuid-ossp")]
+}
+
+// ════════════════════════════════════════
+// ENUMS
+// ════════════════════════════════════════
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+  AGENT_ONLY
+}
+
+enum AgentStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum MemoryType {
+  EPISODIC
+  SEMANTIC
+  PROCEDURAL
+  WORKING
+  LEARNED
+}
+
+enum MemorySource {
+  CONVERSATION
+  TASK
+  TOOL_RESULT
+  MANUAL
+  SYSTEM
+}
+
+enum TriggerType {
+  MANUAL
+  SCHEDULE
+  WEBHOOK
+  EVENT
+  AGENT_DELEGATION
+  EMAIL_RECEIVED
+  FORM_SUBMIT
+  TEST
+}
+
+enum RunStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  COMPLETED
+  FAILED
+  PAUSED
+  WAITING_FOR_INPUT
+  EXPIRED
+  CANCELLED
+  SKIPPED
+}
+
+enum ConvType {
+  DIRECT
+  GROUP
+  DELEGATION
+  SYSTEM
+  AGENT_TO_AGENT
+}
+
+enum ConvStatus {
+  ACTIVE
+  ARCHIVED
+  DELETED
+}
+
+enum SenderType {
+  USER
+  AGENT
+  SYSTEM
+}
+
+enum ContentType {
+  TEXT
+  MARKDOWN
+  JSON
+  TASK_CARD
+  EMAIL_DRAFT
+  TOOL_RESULT
+  ERROR
+  CODE_BLOCK
+  IMAGE
+}
+
+enum ReactionType {
+  THUMBS_UP
+  THUMBS_DOWN
+  HELPFUL
+  UNHELPFUL
+  BOOKMARK
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  IN_REVIEW
+  DONE
+  CANCELLED
+}
+
+enum Priority {
+  URGENT
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum AuthType {
+  OAUTH2
+  API_KEY
+  BASIC
+  WEBHOOK
+  NONE
+}
+
+enum IntegStatus {
+  CONNECTED
+  EXPIRED
+  REVOKED
+  ERROR
+  RECONNECT_NEEDED
+}
+
+enum KnowType {
+  FILE
+  URL
+  TEXT
+}
+
+enum IndexStatus {
+  PENDING
+  PROCESSING
+  INDEXED
+  FAILED
+}
+
+enum UsageMetric {
+  CONVERSATION
+  MESSAGE
+  TASK_CREATED
+  WORKFLOW_RUN
+  AI_TOKEN_INPUT
+  AI_TOKEN_OUTPUT
+  TOOL_CALL
+  API_CALL
+}
+
+// ════════════════════════════════════════
+// TABLE 01 — users
+// ════════════════════════════════════════
+
+model User {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String    @unique @db.VarChar(255)
+  emailNormalized     String    @unique @db.VarChar(255)
+  passwordHash        String?
+  name                String    @db.VarChar(100)
+  avatarUrl           String?
+  bio                 String?   @db.VarChar(500)
+  timezone            String    @default("UTC") @db.VarChar(50)
+  locale              String    @default("en") @db.VarChar(10)
+  planId              String?   @db.Uuid
+  stripeCustomerId    String?   @unique @db.VarChar(255)
+  mfaEnabled          Boolean   @default(false)
+  mfaSecret           String?
+  backupCodes         String[]  @default([])
+  emailVerified       Boolean   @default(false)
+  emailVerifyToken    String?
+  emailVerifyExpiry   DateTime?
+  resetPasswordToken  String?
+  resetPasswordExpiry DateTime?
+  onboardingCompleted Boolean   @default(false)
+  lastLoginAt         DateTime?
+  lastLoginIp         String?   @db.VarChar(45)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  workspaceMemberships WorkspaceMember[]
+  ownedWorkspaces      Workspace[]          @relation("WorkspaceOwner")
+  createdAgents        AIAgent[]            @relation("AgentCreator")
+  conversations        Conversation[]
+  userIntegrations     UserIntegration[]
+  usageRecords         UsageRecord[]
+  apiKeys              ApiKey[]
+  refreshTokens        RefreshTokenFamily[]
+  auditLogs            AuditLog[]
+
+  @@index([emailNormalized])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+// ════════════════════════════════════════
+// TABLE 02 — workspaces
+// ════════════════════════════════════════
+
+model Workspace {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @db.VarChar(100)
+  slug      String   @unique @db.VarChar(100)
+  logoUrl   String?
+  ownerId   String   @db.Uuid
+  planId    String?  @db.Uuid
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner        User              @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  members      WorkspaceMember[]
+  agents       AIAgent[]
+  records      WorkspaceRecord[]
+  pipelines    Pipeline[]
+  usageRecords UsageRecord[]
+  subscription Subscription?
+  integrations Integration[]     @relation("CustomWorkspaceIntegrations")
+  crmContacts  CrmContact[]
+  crmDeals     CrmDeal[]
+
+  @@index([ownerId])
+  @@map("workspaces")
+}
+
+// ════════════════════════════════════════
+// TABLE 03 — workspace_members
+// ════════════════════════════════════════
+
+model WorkspaceMember {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId  String     @db.Uuid
+  userId       String     @db.Uuid
+  role         MemberRole @default(VIEWER)
+  permissions  Json       @default("{}")
+  invitedBy    String?    @db.Uuid
+  inviteToken  String?    @db.VarChar(64)
+  inviteExpiry DateTime?
+  joinedAt     DateTime   @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([inviteToken])
+  @@map("workspace_members")
+}
+
+// ════════════════════════════════════════
+// TABLE 04 — ai_agents
+// ════════════════════════════════════════
+
+model AIAgent {
+  id                    String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId           String      @db.Uuid
+  creatorId             String      @db.Uuid
+  name                  String      @db.VarChar(100)
+  slug                  String      @db.VarChar(100)
+  avatarUrl             String?
+  role                  String      @db.VarChar(200)
+  tagline               String?     @db.VarChar(300)
+  status                AgentStatus @default(DRAFT)
+  personalityConfig     Json        @default("{}")
+  instructionPrompt     String      @default("") @db.Text
+  modelConfig           Json        @default("{}")
+  contextConfig         Json        @default("{}")
+  behaviorRules         Json        @default("{}")
+  triggers              Json        @default("[]")
+  compiledFlowVersionId String?     @db.Uuid
+  compiledFlowHash      String?     @db.VarChar(255)
+  isShareable           Boolean     @default(false)
+  shareConfig           Json        @default("{}")
+  version               Int         @default(1)
+  builderStep           Int         @default(0)
+  builderSession        Json?
+  totalConversations    Int         @default(0)
+  totalMessages         Int         @default(0)
+  totalTasksCreated     Int         @default(0)
+  totalCostUsd          Decimal     @default(0) @db.Decimal(12, 6)
+  lastActiveAt          DateTime?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  deletedAt             DateTime?
+
+  workspace       Workspace             @relation(fields: [workspaceId], references: [id])
+  creator         User                  @relation("AgentCreator", fields: [creatorId], references: [id])
+  memories        AgentMemory[]
+  workflows       AgentWorkflow[]
+  conversations   Conversation[]
+  tasks           AgentTask[]
+  skills          AgentSkill[]
+  toolConnections AgentToolConnection[]
+  agentTriggers   AgentTrigger[]
+  knowledgeItems  KnowledgeItem[]
+  patterns        AgentLearnedPattern[]
+  decisions       AgentDecision[]
+  activityLogs    AgentActivityLog[]
+  performanceLogs AgentPerformanceLog[]
+  versions        AgentVersion[]
+  runs            AgentRun[]
+  dashboardPanels AgentDashboardPanel[]
+  crmContacts     CrmContact[]
+  crmDeals        CrmDeal[]
+  crmActivities   CrmActivity[]
+  dailyBriefs     DailyBrief[]
+  trustLedgers    AgentTrustLedger[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, status, lastActiveAt(sort: Desc)])
+  @@index([creatorId])
+  @@index([deletedAt])
+  @@map("ai_agents")
+}
+
+// ════════════════════════════════════════
+// TABLE 04b — agent_versions (AUDIT TRAIL)
+// Phase 7 — Super Agent Builder
+// Stores before/after snapshots on every PATCH.
+// Enables rollback and AI behavior debugging.
+// ════════════════════════════════════════
+
+model AgentVersion {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId    String   @db.Uuid
+  versionNum Int
+  source     String   @db.VarChar(10) // "user" | "ai" | "system"
+  patch      Json // only the changed fields
+  snapshot   Json // full agent state AFTER patch
+  createdAt  DateTime @default(now())
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, versionNum])
+  @@map("agent_versions")
+}
+
+// ════════════════════════════════════════
+// TABLE 04c — agent_runs (EXECUTION LOG)
+// Phase 8 — Durable Runtime
+// ════════════════════════════════════════
+
+model AgentRun {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId               String    @db.Uuid
+  compiledFlowVersionId String    @db.Uuid
+  jobId                 String?   @db.VarChar(100) // BullMQ Job ID
+  status                RunStatus @default(PENDING)
+  input                 Json      @default("{}")
+  contextStr            String    @db.Text
+  dagSnapshot           Json      @default("{}")
+  logs                  Json      @default("[]") // 1:1 parity with SSE
+  metrics               Json      @default("{}")
+  currentNodeId         String?   @db.VarChar(100)
+  completedNodes        Json      @default("[]")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  startedAt             DateTime?
+  completedAt           DateTime?
+
+  // Phase 14 - Stateful Execution
+  currentStepIndex Int       @default(0)
+  completedSteps   Json      @default("[]")
+  waitingStepId    String?   @db.VarChar(100)
+  waitingPayload   Json?
+  resumedAt        DateTime?
+  resumedBy        String?   @db.Uuid
+  expiresAt        DateTime?
+  version          Int       @default(1)
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, status])
+  @@map("agent_runs")
+}
+
+// ════════════════════════════════════════
+// TABLE 05 — agent_memories (PGVECTOR)
+// ════════════════════════════════════════
+
+model AgentMemory {
+  id              String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId         String                       @db.Uuid
+  workspaceId     String                       @db.Uuid
+  userId          String?                      @db.Uuid
+  type            MemoryType
+  content         String                       @db.Text
+  embedding       Unsupported("vector(1536)")?
+  importanceScore Float                        @default(0.5)
+  source          MemorySource                 @default(CONVERSATION)
+  tags            String[]                     @default([])
+  createdAt       DateTime                     @default(now())
+  lastAccessed    DateTime                     @default(now())
+  accessCount     Int                          @default(0)
+  expiresAt       DateTime?
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, importanceScore(sort: Desc)])
+  @@index([agentId, type])
+  @@index([workspaceId])
+  @@index([agentId, lastAccessed(sort: Desc)])
+  @@map("agent_memories")
+}
+
+// ════════════════════════════════════════
+// TABLE 06 — agent_workflows
+// ════════════════════════════════════════
+
+model AgentWorkflow {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId      String    @db.Uuid
+  name         String    @db.VarChar(200)
+  description  String?   @db.Text
+  isActive     Boolean   @default(false)
+  nodes        Json      @default("[]")
+  edges        Json      @default("[]")
+  variables    Json      @default("{}")
+  version      Int       @default(1)
+  lastRunAt    DateTime?
+  runCount     Int       @default(0)
+  successCount Int       @default(0)
+  failCount    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  agent AIAgent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  runs  WorkflowRun[]
+
+  @@index([agentId, isActive])
+  @@map("agent_workflows")
+}
+
+// ════════════════════════════════════════
+// TABLE 07 — workflow_runs
+// ════════════════════════════════════════
+
+model WorkflowRun {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workflowId      String      @db.Uuid
+  agentId         String      @db.Uuid
+  workspaceId     String      @db.Uuid
+  triggerType     TriggerType
+  triggerData     Json        @default("{}")
+  status          RunStatus   @default(PENDING)
+  startedAt       DateTime    @default(now())
+  completedAt     DateTime?
+  durationMs      Int?
+  nodesTotal      Int         @default(0)
+  nodesExecuted   Int         @default(0)
+  nodesFailed     Int         @default(0)
+  tokensInput     Int         @default(0)
+  tokensOutput    Int         @default(0)
+  costUsd         Decimal     @default(0) @db.Decimal(10, 6)
+  errorMessage    String?     @db.Text
+  initiatedBy     String?     @db.Uuid
+  initiatedByType String?     @db.VarChar(20)
+  inspectMode     Boolean     @default(false)
+
+  // Phase 14 - Stateful Execution
+  currentStepIndex Int       @default(0)
+  completedSteps   Json      @default("[]")
+  waitingStepId    String?   @db.VarChar(100)
+  waitingPayload   Json?
+  resumedAt        DateTime?
+  resumedBy        String?   @db.Uuid
+  expiresAt        DateTime?
+  version          Int       @default(1)
+
+  workflow AgentWorkflow    @relation(fields: [workflowId], references: [id])
+  logs     WorkflowRunLog[]
+
+  @@index([workflowId, startedAt(sort: Desc)])
+  @@index([agentId, status])
+  @@index([workspaceId, startedAt(sort: Desc)])
+  @@map("workflow_runs")
+}
+
+// ════════════════════════════════════════
+// TABLE 08 — workflow_run_logs
+// ════════════════════════════════════════
+
+model WorkflowRunLog {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId        String    @db.Uuid
+  nodeId       String    @db.VarChar(100)
+  nodeType     String    @db.VarChar(100)
+  status       RunStatus
+  input        Json      @default("{}")
+  output       Json      @default("{}")
+  error        Json?
+  startedAt    DateTime  @default(now())
+  completedAt  DateTime?
+  durationMs   Int?
+  tokensInput  Int       @default(0)
+  tokensOutput Int       @default(0)
+  costUsd      Decimal   @default(0) @db.Decimal(10, 6)
+
+  run WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, startedAt])
+  @@index([nodeType, status])
+  @@map("workflow_run_logs")
+}
+
+// ════════════════════════════════════════
+// TABLE 09 — conversations
+// ════════════════════════════════════════
+
+model Conversation {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId  String     @db.Uuid
+  agentId      String     @db.Uuid
+  userId       String     @db.Uuid
+  title        String?    @db.VarChar(200)
+  type         ConvType   @default(DIRECT)
+  status       ConvStatus @default(ACTIVE)
+  messageCount Int        @default(0)
+  tokensTotal  Int        @default(0)
+  costUsd      Decimal    @default(0) @db.Decimal(10, 6)
+  metadata     Json       @default("{}")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  archivedAt   DateTime?
+
+  agent    AIAgent   @relation(fields: [agentId], references: [id])
+  user     User      @relation(fields: [userId], references: [id])
+  messages Message[]
+
+  @@index([agentId, userId, status])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("conversations")
+}
+
+// ════════════════════════════════════════
+// TABLE 10 — messages
+// ════════════════════════════════════════
+
+model Message {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String      @db.Uuid
+  senderId       String      @db.Uuid
+  senderType     SenderType
+  content        String      @db.Text
+  contentType    ContentType @default(TEXT)
+  attachments    Json        @default("[]")
+  toolCalls      Json        @default("[]")
+  metadata       Json        @default("{}")
+  createdAt      DateTime    @default(now())
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  isRead         Boolean     @default(false)
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  reactions    MessageReaction[]
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@index([senderId, senderType])
+  @@map("messages")
+}
+
+// ════════════════════════════════════════
+// TABLE 11 — message_reactions
+// ════════════════════════════════════════
+
+model MessageReaction {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  messageId String       @db.Uuid
+  userId    String       @db.Uuid
+  reaction  ReactionType
+  notes     String?      @db.VarChar(500)
+  createdAt DateTime     @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@map("message_reactions")
+}
+
+// ════════════════════════════════════════
+// TABLE 12 — agent_tasks
+// ════════════════════════════════════════
+
+model AgentTask {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId        String      @db.Uuid
+  workspaceId    String      @db.Uuid
+  conversationId String?     @db.Uuid
+  title          String      @db.VarChar(500)
+  description    String?     @db.Text
+  status         TaskStatus  @default(TODO)
+  priority       Priority    @default(MEDIUM)
+  dueDate        DateTime?
+  startDate      DateTime?
+  estimatedHours Float?
+  actualHours    Float?
+  createdBy      String      @db.Uuid
+  createdByType  SenderType
+  assignedTo     String?     @db.Uuid
+  assignedToType SenderType?
+  parentTaskId   String?     @db.Uuid
+  tags           String[]    @default([])
+  externalId     String?     @db.VarChar(200)
+  externalTool   String?     @db.VarChar(50)
+  inputData      Json?
+  outputData     Json?
+  linkedRunId    String?     @db.Uuid
+  metadata       Json        @default("{}")
+  position       Float       @default(0)
+  completedAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  agent      AIAgent        @relation(fields: [agentId], references: [id])
+  parent     AgentTask?     @relation("Subtasks", fields: [parentTaskId], references: [id])
+  subtasks   AgentTask[]    @relation("Subtasks")
+  comments   TaskComment[]
+  activities TaskActivity[]
+
+  @@index([agentId, status, priority])
+  @@index([workspaceId, status, dueDate])
+  @@index([parentTaskId])
+  @@map("agent_tasks")
+}
+
+model TaskComment {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId     String     @db.Uuid
+  authorId   String     @db.Uuid
+  authorType SenderType
+  content    String     @db.Text
+  createdAt  DateTime   @default(now())
+  editedAt   DateTime?
+
+  task AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@map("task_comments")
+}
+
+model TaskActivity {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId    String     @db.Uuid
+  actorId   String     @db.Uuid
+  actorType SenderType
+  action    String     @db.VarChar(100)
+  oldValue  Json?
+  newValue  Json?
+  createdAt DateTime   @default(now())
+
+  task AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt(sort: Desc)])
+  @@map("task_activities")
+}
+
+// ════════════════════════════════════════
+// TABLE 15 — agent_skills
+// ════════════════════════════════════════
+
+model AgentSkill {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId      String    @db.Uuid
+  skillType    String    @db.VarChar(100)
+  config       Json      @default("{}")
+  enabled      Boolean   @default(true)
+  sortOrder    Int       @default(0)
+  usageCount   Int       @default(0)
+  successCount Int       @default(0)
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, skillType])
+  @@index([agentId, enabled])
+  @@map("agent_skills")
+}
+
+// ════════════════════════════════════════
+// TABLE 16 — integrations (CATALOG)
+// ════════════════════════════════════════
+
+model Integration {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String   @unique @db.VarChar(100)
+  displayName  String   @db.VarChar(100)
+  iconUrl      String
+  category     String   @db.VarChar(50)
+  description  String   @db.Text
+  authType     AuthType
+  oauthConfig  Json     @default("{}")
+  scopes       String[] @default([])
+  capabilities String[] @default([])
+  isActive     Boolean  @default(true)
+  source       String   @default("builtin") @db.VarChar(20)
+  workspaceId  String?  @db.Uuid
+  docsUrl      String?
+
+  userIntegrations UserIntegration[]
+  workspace        Workspace?        @relation("CustomWorkspaceIntegrations", fields: [workspaceId], references: [id])
+
+  @@index([category, isActive])
+  @@map("integrations")
+}
+
+// ════════════════════════════════════════
+// TABLE 17 — user_integrations
+// ════════════════════════════════════════
+
+model UserIntegration {
+  id                    String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String      @db.Uuid
+  workspaceId           String      @db.Uuid
+  integrationId         String      @db.Uuid
+  credentialsEncrypted  String      @db.Text
+  refreshTokenEncrypted String?     @db.Text
+  expiresAt             DateTime?
+  scopesGranted         String[]    @default([])
+  status                IntegStatus @default(CONNECTED)
+  connectedAt           DateTime    @default(now())
+  lastUsedAt            DateTime?
+  lastUsedAction        String?     @db.VarChar(100)
+  usageCount            Int         @default(0)
+  metadata              Json        @default("{}")
+
+  user            User                  @relation(fields: [userId], references: [id])
+  integration     Integration           @relation(fields: [integrationId], references: [id])
+  toolConnections AgentToolConnection[]
+
+  @@unique([userId, integrationId, workspaceId])
+  @@index([userId, status])
+  @@index([workspaceId])
+  @@map("user_integrations")
+}
+
+// ════════════════════════════════════════
+// TABLE 18 — agent_tool_connections
+// ════════════════════════════════════════
+
+model AgentToolConnection {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId           String   @db.Uuid
+  userIntegrationId String   @db.Uuid
+  allowedActions    String[] @default([])
+  config            Json     @default("{}")
+  connectedAt       DateTime @default(now())
+
+  agent           AIAgent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  userIntegration UserIntegration @relation(fields: [userIntegrationId], references: [id])
+
+  @@unique([agentId, userIntegrationId])
+  @@index([agentId])
+  @@map("agent_tool_connections")
+}
+
+// ════════════════════════════════════════
+// TABLE 19 — agent_triggers
+// ════════════════════════════════════════
+
+model AgentTrigger {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId     String      @db.Uuid
+  type        TriggerType
+  config      Json        @default("{}")
+  enabled     Boolean     @default(true)
+  lastFiredAt DateTime?
+  nextFireAt  DateTime?
+  fireCount   Int         @default(0)
+  failCount   Int         @default(0)
+  createdAt   DateTime    @default(now())
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, enabled, nextFireAt])
+  @@map("agent_triggers")
+}
+
+// ════════════════════════════════════════
+// TABLE 20 — knowledge_items
+// ════════════════════════════════════════
+
+model KnowledgeItem {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId      String      @db.Uuid
+  workspaceId  String      @db.Uuid
+  type         KnowType
+  sourceUrl    String?
+  fileName     String?     @db.VarChar(500)
+  fileSize     Int?
+  mimeType     String?     @db.VarChar(100)
+  storageKey   String?
+  content      String?     @db.Text
+  status       IndexStatus @default(PENDING)
+  chunkCount   Int         @default(0)
+  tokenCount   Int         @default(0)
+  errorMessage String?     @db.Text
+  createdAt    DateTime    @default(now())
+  indexedAt    DateTime?
+
+  agent  AIAgent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  chunks KnowledgeChunk[]
+
+  @@index([agentId, status])
+  @@map("knowledge_items")
+}
+
+// ════════════════════════════════════════
+// TABLE 21 — knowledge_chunks (PGVECTOR)
+// ════════════════════════════════════════
+
+model KnowledgeChunk {
+  id          String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itemId      String                       @db.Uuid
+  agentId     String                       @db.Uuid
+  workspaceId String                       @db.Uuid
+  chunkIndex  Int
+  content     String                       @db.Text
+  embedding   Unsupported("vector(1536)")?
+  tokenCount  Int                          @default(0)
+  createdAt   DateTime                     @default(now())
+
+  item KnowledgeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@map("knowledge_chunks")
+}
+
+// ════════════════════════════════════════
+// TABLE 22 — step_executions (PHASE 14 EXACTLY-ONCE LOGIC)
+// ════════════════════════════════════════
+
+model StepExecution {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId                 String    @db.Uuid
+  stepId                String    @db.VarChar(100)
+  executionHash         String    @unique @db.VarChar(255)
+  sideEffectCompletedAt DateTime?
+  createdAt             DateTime  @default(now())
+
+  @@index([runId, stepId])
+  @@map("step_executions")
+}
+
+// ════════════════════════════════════════
+// TABLE 23 — idempotency_keys (PHASE 14 DISTRIBUTED SAFETY)
+// ════════════════════════════════════════
+
+model IdempotencyKey {
+  key              String   @id @db.VarChar(255)
+  runId            String   @db.Uuid
+  requestHash      String?  @db.VarChar(255)
+  responseSnapshot Json?
+  status           String   @db.VarChar(50) // e.g. "SUCCESS", "FAILED"
+  createdAt        DateTime @default(now())
+
+  @@index([runId])
+  @@map("idempotency_keys")
+}
+
+// ════════════════════════════════════════
+// TABLE 22 — workspace_records (CRM)
+// ════════════════════════════════════════
+
+model WorkspaceRecord {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId   String     @db.Uuid
+  agentId       String?    @db.Uuid
+  recordType    String     @db.VarChar(50)
+  data          Json       @default("{}")
+  tags          String[]   @default([])
+  status        String?    @db.VarChar(50)
+  pipelineId    String?    @db.Uuid
+  pipelineStage String?    @db.VarChar(100)
+  createdBy     String     @db.Uuid
+  createdByType SenderType @default(USER)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id])
+  notes     RecordNote[]
+
+  @@index([workspaceId, recordType, status])
+  @@index([workspaceId, pipelineId, pipelineStage])
+  @@map("workspace_records")
+}
+
+model RecordNote {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recordId   String     @db.Uuid
+  agentId    String?    @db.Uuid
+  authorId   String     @db.Uuid
+  authorType SenderType
+  content    String     @db.Text
+  createdAt  DateTime   @default(now())
+
+  record WorkspaceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId, createdAt(sort: Desc)])
+  @@map("record_notes")
+}
+
+// ════════════════════════════════════════
+// TABLE 24 — pipelines
+// ════════════════════════════════════════
+
+model Pipeline {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @db.Uuid
+  name        String   @db.VarChar(100)
+  recordType  String   @default("deal") @db.VarChar(50)
+  stages      Json     @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+
+  @@index([workspaceId])
+  @@map("pipelines")
+}
+
+// ════════════════════════════════════════
+// TABLE 25 — agent_learned_patterns
+// ════════════════════════════════════════
+
+model AgentLearnedPattern {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId               String   @db.Uuid
+  patternHash           String   @db.VarChar(64)
+  patternType           String   @db.VarChar(50)
+  triggerDescription    String   @db.Text
+  responseTemplate      String   @db.Text
+  successCount          Int      @default(0)
+  failCount             Int      @default(0)
+  confidenceScore       Float    @default(0.5)
+  appliedToInstructions Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, patternHash])
+  @@index([agentId, confidenceScore(sort: Desc)])
+  @@map("agent_learned_patterns")
+}
+
+// ════════════════════════════════════════
+// TABLE 26 — agent_decisions
+// ════════════════════════════════════════
+
+model AgentDecision {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId           String   @db.Uuid
+  conversationId    String?  @db.Uuid
+  decisionType      String   @db.VarChar(50)
+  contextSnapshot   Json     @default("{}")
+  optionsConsidered Json     @default("[]")
+  chosenOption      Json     @default("{}")
+  reasoning         String   @db.Text
+  outcome           String?  @db.VarChar(50)
+  createdAt         DateTime @default(now())
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, createdAt(sort: Desc)])
+  @@map("agent_decisions")
+}
+
+// ════════════════════════════════════════
+// TABLE 27 — agent_activity_logs
+// ════════════════════════════════════════
+
+model AgentActivityLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId     String   @db.Uuid
+  workspaceId String   @db.Uuid
+  actionType  String   @db.VarChar(100)
+  description String   @db.VarChar(500)
+  toolUsed    String?  @db.VarChar(100)
+  result      Json?
+  success     Boolean  @default(true)
+  durationMs  Int?
+  createdAt   DateTime @default(now())
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@map("agent_activity_logs")
+}
+
+// ════════════════════════════════════════
+// TABLE 28 — agent_performance_logs
+// ════════════════════════════════════════
+
+model AgentPerformanceLog {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId          String   @db.Uuid
+  workspaceId      String   @db.Uuid
+  date             DateTime @db.Date
+  conversations    Int      @default(0)
+  messages         Int      @default(0)
+  tasksCreated     Int      @default(0)
+  tasksCompleted   Int      @default(0)
+  toolCallCount    Int      @default(0)
+  toolSuccessCount Int      @default(0)
+  emailsSent       Int      @default(0)
+  successRate      Float    @default(0)
+  avgResponseMs    Int      @default(0)
+  tokensInput      Int      @default(0)
+  tokensOutput     Int      @default(0)
+  costUsd          Decimal  @default(0) @db.Decimal(10, 6)
+  thumbsUpCount    Int      @default(0)
+  thumbsDownCount  Int      @default(0)
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, date])
+  @@index([agentId, date(sort: Desc)])
+  @@index([workspaceId, date(sort: Desc)])
+  @@map("agent_performance_logs")
+}
+
+// ════════════════════════════════════════
+// TABLE 29 — usage_records
+// ════════════════════════════════════════
+
+model UsageRecord {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String      @db.Uuid
+  agentId     String?     @db.Uuid
+  userId      String?     @db.Uuid
+  metric      UsageMetric
+  amount      Int
+  costUsd     Decimal     @default(0) @db.Decimal(10, 6)
+  recordedAt  DateTime    @default(now())
+  periodKey   String      @db.VarChar(7)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+  user      User?     @relation(fields: [userId], references: [id])
+
+  @@index([workspaceId, metric, periodKey])
+  @@index([agentId, metric, periodKey])
+  @@map("usage_records")
+}
+
+// ════════════════════════════════════════
+// TABLE 30 — plans
+// ════════════════════════════════════════
+
+model Plan {
+  id                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name               String  @unique @db.VarChar(50)
+  displayName        String  @db.VarChar(100)
+  priceMonthly       Decimal @db.Decimal(10, 2)
+  priceYearly        Decimal @db.Decimal(10, 2)
+  stripePriceMonthly String?
+  stripePriceYearly  String?
+  limits             Json    @default("{}")
+  features           Json    @default("[]")
+  isActive           Boolean @default(true)
+  sortOrder          Int     @default(0)
+
+  @@map("plans")
+}
+
+// ════════════════════════════════════════
+// TABLE 31 — subscriptions
+// ════════════════════════════════════════
+
+model Subscription {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId          String    @unique @db.Uuid
+  planId               String    @db.Uuid
+  stripeSubscriptionId String?   @unique
+  stripeCustomerId     String?
+  status               String
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean   @default(false)
+  cancelledAt          DateTime?
+  trialEnd             DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+
+  @@map("subscriptions")
+}
+
+// ════════════════════════════════════════
+// TABLE 32 — refresh_token_family
+// ════════════════════════════════════════
+
+model RefreshTokenFamily {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @db.Uuid
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  revoked   Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_token_families")
+}
+
+// ════════════════════════════════════════
+// TABLE 33 — api_keys
+// ════════════════════════════════════════
+
+model ApiKey {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @db.Uuid
+  workspaceId String    @db.Uuid
+  name        String    @db.VarChar(100)
+  keyHash     String    @unique @db.VarChar(64)
+  prefix      String    @db.VarChar(20)
+  scopes      String[]  @default([])
+  lastUsedAt  DateTime?
+  lastUsedIp  String?   @db.VarChar(45)
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([workspaceId])
+  @@map("api_keys")
+}
+
+// ════════════════════════════════════════
+// TABLE 34 — audit_logs
+// ════════════════════════════════════════
+
+model AuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId  String   @db.Uuid
+  userId       String?  @db.Uuid
+  agentId      String?  @db.Uuid
+  action       String   @db.VarChar(100)
+  resourceType String   @db.VarChar(50)
+  resourceId   String?  @db.Uuid
+  ipAddress    String?  @db.VarChar(45)
+  userAgent    String?  @db.Text
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ════════════════════════════════════════
+// Phase 13 Dashboard & CRM Models
+// ════════════════════════════════════════
+
+model AgentDashboardPanel {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId   String   @db.Uuid
+  panelType String   @db.VarChar(60)
+  position  Int
+  colSpan   Int      @default(1)
+  rowSpan   Int      @default(1)
+  enabled   Boolean  @default(true)
+  config    Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, panelType])
+  @@index([agentId, enabled])
+  @@map("agent_dashboard_panels")
+}
+
+model CrmContact {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId     String    @db.Uuid
+  workspaceId String    @db.Uuid
+  name        String    @db.VarChar(200)
+  email       String?   @db.VarChar(200)
+  phone       String?   @db.VarChar(50)
+  company     String?   @db.VarChar(200)
+  status      String    @default("lead") @db.VarChar(30)
+  source      String?   @db.VarChar(50)
+  notes       String?   @db.Text
+  lastContact DateTime?
+  data        Json      @default("{}")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  agent      AIAgent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  workspace  Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deals      CrmDeal[]
+  activities CrmActivity[]
+
+  @@index([agentId, status])
+  @@index([workspaceId, createdAt])
+  @@map("crm_contacts")
+}
+
+model CrmDeal {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId       String    @db.Uuid
+  workspaceId   String    @db.Uuid
+  contactId     String?   @db.Uuid
+  title         String    @db.VarChar(300)
+  value         Decimal   @default(0) @db.Decimal(12, 2)
+  currency      String    @default("USD") @db.VarChar(3)
+  stage         String    @default("new") @db.VarChar(50)
+  probability   Int       @default(0)
+  expectedClose DateTime?
+  closedAt      DateTime?
+  notes         String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  agent      AIAgent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  workspace  Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact    CrmContact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  activities CrmActivity[]
+
+  @@index([agentId, stage])
+  @@index([workspaceId, closedAt])
+  @@map("crm_deals")
+}
+
+model CrmActivity {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId          String   @db.Uuid
+  contactId        String?  @db.Uuid
+  dealId           String?  @db.Uuid
+  type             String   @db.VarChar(30)
+  description      String   @db.Text
+  metadata         Json     @default("{}")
+  isImportant      Boolean  @default(false)
+  needsClientReply Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  agent   AIAgent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  contact CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  deal    CrmDeal?    @relation(fields: [dealId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, createdAt])
+  @@index([agentId, needsClientReply])
+  @@index([agentId, isImportant])
+  @@map("crm_activities")
+}
+
+model DailyBrief {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId        String    @db.Uuid
+  workspaceId    String    @db.Uuid
+  date           DateTime  @db.Date
+  brief          String    @db.Text
+  stats          Json      @default("{}")
+  deliveredAt    DateTime?
+  conversationId String?   @db.Uuid
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, date])
+  @@index([agentId, date])
+  @@map("daily_briefs")
+}
+
+// ════════════════════════════════════════
+// TABLE 35 — agent_trust_ledgers
+// Phase C1 - Graduated Autonomy
+// ════════════════════════════════════════
+
+model AgentTrustLedger {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId      String    @db.Uuid
+  toolName     String    @db.VarChar(100)
+  status       String    @default("PROPOSE_ONLY") @db.VarChar(50) // "PROPOSE_ONLY" | "AUTONOMOUS"
+  executions   Int       @default(0)
+  successes    Int       @default(0)
+  successRate  Float     @default(0)
+  graduatedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  agent AIAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, toolName])
+  @@index([agentId, status])
+  @@map("agent_trust_ledgers")
+}

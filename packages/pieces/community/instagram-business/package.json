@@ -1,0 +1,5 @@
+{
+  "name": "@neotrix/piece-instagram-business",
+  "version": "0.2.0",
+  "main": "../../../../dist/packages/pieces/community/instagram-business/src/index.js"
+}

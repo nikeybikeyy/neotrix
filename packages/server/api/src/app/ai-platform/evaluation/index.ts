@@ -1,0 +1,6 @@
+export { evaluationController } from './evaluation.controller'
+export { evaluationService, EvaluationService } from './evaluation.service'
+export { BenchmarkRunEntity } from './benchmark-run.entity'
+export { TestCaseEntity } from './test-case.entity'
+export type { BenchmarkRun } from './benchmark-run.entity'
+export type { TestCase } from './test-case.entity'

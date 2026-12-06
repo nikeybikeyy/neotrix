@@ -1,0 +1,7 @@
+{
+  "name": "@neotrix/piece-localai",
+  "version": "0.1.0",
+  "dependencies": {
+    "openai": "4.67.1"
+  }
+}

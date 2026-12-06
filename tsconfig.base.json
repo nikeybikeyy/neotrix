@@ -1,0 +1,381 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "node",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "es2015",
+    "module": "esnext",
+    "lib": ["es2021", "dom"],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@neotrix/ee-auth": ["packages/ee/auth/src/index.ts"],
+      "@neotrix/ee-shared": ["packages/ee/shared/src/index.ts"],
+      "@neotrix/ee/billing/ui": ["packages/ee/billing/ui/src/index.ts"],
+      "@neotrix/engine": ["packages/engine/src/main.ts"],
+      "@neotrix/pieces-common": [
+        "packages/pieces/community/common/src/index.ts"
+      ],
+      "@neotrix/pieces-framework": [
+        "packages/pieces/community/framework/src/index.ts"
+      ],
+      "@neotrix/piece-facebook-leads": [
+        "packages/pieces/community/facebook-leads/src/index.ts"
+      ],
+      "@neotrix/piece-intercom": [
+        "packages/pieces/community/intercom/src/index.ts"
+      ],
+      "@neotrix/piece-meistertask": [
+        "packages/pieces/community/meistertask/src/index.ts"
+      ],
+      "@neotrix/piece-slack": [
+        "packages/pieces/community/slack/src/index.ts"
+      ],
+      "@neotrix/piece-square": [
+        "packages/pieces/community/square/src/index.ts"
+      ],
+      "@neotrix/server-shared": ["packages/server/shared/src/index.ts"],
+      "@neotrix/shared": ["packages/shared/src/index.ts"],
+      "@ee/*": ["packages/ee/*"],
+      "Aminos": ["packages/pieces/community/Aminos/src/index.ts"],
+      "neotrix/piece-microsoft-dynamics-365-business-central": [
+        "packages/pieces/community/microsoft-dynamics-365-business-central/src/index.ts"
+      ],
+      "neotrix/piece-microsoft-dynamics-crm": [
+        "packages/pieces/community/microsoft-dynamics-crm/src/index.ts"
+      ],
+      "neotrix/piece-microsoft-sharepoint": [
+        "packages/pieces/community/microsoft-sharepoint/src/index.ts"
+      ],
+      "neotrix/piece-snowflake": [
+        "packages/pieces/community/snowflake/src/index.ts"
+      ],
+      "neotrix/piece-zuora": [
+        "packages/pieces/community/zuora/src/index.ts"
+      ],
+      "neotrix/piece-cashfree-payments": [
+        "packages/pieces/community/cashfree-payments/src/index.ts"
+      ],
+      "ee-embed-sdk": ["packages/ee/ui/embed-sdk/src/index.ts"],
+      "server-worker": ["packages/server/worker/src/index.ts"],
+      "ui-feature-forms": ["packages/ui/features-forms/src/index.ts"],
+      "@neotrix/piece-kissflow": [
+        "packages/pieces/community/kissflow/src/index.ts"
+      ],
+      "@neotrix/piece-housecall-pro": [
+        "packages/pieces/community/housecall-pro/src/index.ts"
+      ],
+      "@neotrix/piece-chat-aid": [
+        "packages/pieces/community/chat-aid/src/index.ts"
+      ],
+      "@neotrix/piece-videoask": [
+        "packages/pieces/community/videoask/src/index.ts"
+      ],
+      "@neotrix/piece-presenton": [
+        "packages/pieces/community/presenton/src/index.ts"
+      ],
+      "@neotrix/piece-formspark": [
+        "packages/pieces/community/formspark/src/index.ts"
+      ],
+      "@neotrix/piece-tableau": [
+        "packages/pieces/community/tableau/src/index.ts"
+      ],
+      "@neotrix/piece-fragment": [
+        "packages/pieces/community/fragment/src/index.ts"
+      ],
+      "@neotrix/piece-fountain": [
+        "packages/pieces/community/fountain/src/index.ts"
+      ],
+      "@neotrix/piece-omni-co": [
+        "packages/pieces/community/omni-co/src/index.ts"
+      ],
+      "@neotrix/piece-instabase": [
+        "packages/pieces/community/instabase/src/index.ts"
+      ],
+      "@neotrix/piece-gladia": [
+        "packages/pieces/community/gladia/src/index.ts"
+      ],
+      "@neotrix/piece-manus": [
+        "packages/pieces/community/manus/src/index.ts"
+      ],
+      "@neotrix/piece-recall-ai": [
+        "packages/pieces/community/recall-ai/src/index.ts"
+      ],
+      "@neotrix/piece-contextual-ai": [
+        "packages/pieces/community/contextual-ai/src/index.ts"
+      ],
+      "@neotrix/piece-hume-ai": [
+        "packages/pieces/community/hume-ai/src/index.ts"
+      ],
+      "@neotrix/piece-chatsistant": [
+        "packages/pieces/community/chatsistant/src/index.ts"
+      ],
+      "@neotrix/piece-rapidtext-ai": [
+        "packages/pieces/community/rapidtext-ai/src/index.ts"
+      ],
+      "@neotrix/piece-opnform": [
+        "packages/pieces/community/opnform/src/index.ts"
+      ],
+      "@neotrix/piece-opportify": [
+        "packages/pieces/community/opportify/src/index.ts"
+      ],
+      "@neotrix/piece-promptmate": [
+        "packages/pieces/community/promptmate/src/index.ts"
+      ],
+      "@neotrix/piece-guidelite": [
+        "packages/pieces/community/guidelite/src/index.ts"
+      ],
+      "@neotrix/piece-bolna": [
+        "packages/pieces/community/bolna/src/index.ts"
+      ],
+      "@neotrix/piece-appfollow": [
+        "packages/pieces/community/appfollow/src/index.ts"
+      ],
+      "@neotrix/piece-griptape": [
+        "packages/pieces/community/griptape/src/index.ts"
+      ],
+      "@neotrix/piece-bexio": [
+        "packages/pieces/community/bexio/src/index.ts"
+      ],
+      "@neotrix/piece-pushbullet": [
+        "packages/pieces/community/pushbullet/src/index.ts"
+      ],
+      "@neotrix/piece-denser-ai": [
+        "packages/pieces/community/denser-ai/src/index.ts"
+      ],
+      "@neotrix/piece-ask-handle": [
+        "packages/pieces/community/ask-handle/src/index.ts"
+      ],
+      "@neotrix/piece-phantombuster": [
+        "packages/pieces/community/phantombuster/src/index.ts"
+      ],
+      "@neotrix/piece-openmic-ai": [
+        "packages/pieces/community/openmic-ai/src/index.ts"
+      ],
+      "@neotrix/piece-datafuel": [
+        "packages/pieces/community/datafuel/src/index.ts"
+      ],
+      "@neotrix/piece-doctly": [
+        "packages/pieces/community/doctly/src/index.ts"
+      ],
+      "@neotrix/piece-chatnode": [
+        "packages/pieces/community/chatnode/src/index.ts"
+      ],
+      "@neotrix/piece-greip": [
+        "packages/pieces/community/greip/src/index.ts"
+      ],
+      "@neotrix/piece-chaindesk": [
+        "packages/pieces/community/chaindesk/src/index.ts"
+      ],
+      "@neotrix/piece-orimon": [
+        "packages/pieces/community/orimon/src/index.ts"
+      ],
+      "@neotrix/piece-linkup": [
+        "packages/pieces/community/linkup/src/index.ts"
+      ],
+      "@neotrix/piece-youform": [
+        "packages/pieces/community/youform/src/index.ts"
+      ],
+      "@neotrix/piece-flow-parser": [
+        "packages/pieces/community/flow-parser/src/index.ts"
+      ],
+      "@neotrix/piece-writesonic-bulk": [
+        "packages/pieces/community/writesonic-bulk/src/index.ts"
+      ],
+      "@neotrix/piece-documentpro": [
+        "packages/pieces/community/documentpro/src/index.ts"
+      ],
+      "@neotrix/piece-image-router": [
+        "packages/pieces/community/image-router/src/index.ts"
+      ],
+      "@neotrix/piece-pollybot-ai": [
+        "packages/pieces/community/pollybot-ai/src/index.ts"
+      ],
+      "@neotrix/piece-documerge": [
+        "packages/pieces/community/documerge/src/index.ts"
+      ],
+      "@neotrix/piece-letta": [
+        "packages/pieces/community/letta/src/index.ts"
+      ],
+      "@neotrix/piece-logrocket": [
+        "packages/pieces/community/logrocket/src/index.ts"
+      ],
+      "@neotrix/piece-couchbase": [
+        "packages/pieces/community/couchbase/src/index.ts"
+      ],
+      "@neotrix/piece-cursor": [
+        "packages/pieces/community/cursor/src/index.ts"
+      ],
+      "@neotrix/piece-gptzero-detect-ai": [
+        "packages/pieces/community/gptzero-detect-ai/src/index.ts"
+      ],
+      "@neotrix/piece-bursty-ai": [
+        "packages/pieces/community/bursty-ai/src/index.ts"
+      ],
+      "@neotrix/piece-tl-dv": [
+        "packages/pieces/community/tl-dv/src/index.ts"
+      ],
+      "@neotrix/piece-parser-expert": [
+        "packages/pieces/community/parser-expert/src/index.ts"
+      ],
+      "@neotrix/piece-vidlab7": [
+        "packages/pieces/community/vidlab7/src/index.ts"
+      ],
+      "@neotrix/piece-bookedin": [
+        "packages/pieces/community/bookedin/src/index.ts"
+      ],
+      "@neotrix/piece-ai": ["packages/pieces/community/ai/src/index.ts"],
+      "@neotrix/piece-customgpt": [
+        "packages/pieces/community/customgpt/src/index.ts"
+      ],
+      "@neotrix/piece-synthesia": [
+        "packages/pieces/community/synthesia/src/index.ts"
+      ],
+      "@neotrix/piece-meetgeek-ai": [
+        "packages/pieces/community/meetgeek-ai/src/index.ts"
+      ],
+      "@neotrix/piece-fellow": [
+        "packages/pieces/community/fellow/src/index.ts"
+      ],
+      "@neotrix/piece-echowin": [
+        "packages/pieces/community/echowin/src/index.ts"
+      ],
+      "@neotrix/piece-feathery": [
+        "packages/pieces/community/feathery/src/index.ts"
+      ],
+      "@neotrix/piece-chatling": [
+        "packages/pieces/community/chatling/src/index.ts"
+      ],
+      "@neotrix/piece-air-ops": [
+        "packages/pieces/community/air-ops/src/index.ts"
+      ],
+      "@neotrix/piece-mind-studio": [
+        "packages/pieces/community/mind-studio/src/index.ts"
+      ],
+      "@neotrix/piece-easy-peasy-ai": [
+        "packages/pieces/community/easy-peasy-ai/src/index.ts"
+      ],
+      "@neotrix/piece-leexi": [
+        "packages/pieces/community/leexi/src/index.ts"
+      ],
+      "@neotrix/piece-tiny-talk-ai": [
+        "packages/pieces/community/tiny-talk-ai/src/index.ts"
+      ],
+      "@neotrix/piece-hastewire": [
+        "packages/pieces/community/hastewire/src/index.ts"
+      ],
+      "@neotrix/piece-greenpt": [
+        "packages/pieces/community/greenpt/src/index.ts"
+      ],
+      "@neotrix/piece-oncehub": [
+        "packages/pieces/community/oncehub/src/index.ts"
+      ],
+      "@neotrix/piece-swarmnode": [
+        "packages/pieces/community/swarmnode/src/index.ts"
+      ],
+      "@neotrix/piece-alt-text-ai": [
+        "packages/pieces/community/alt-text-ai/src/index.ts"
+      ],
+      "@neotrix/piece-dashworks": [
+        "packages/pieces/community/dashworks/src/index.ts"
+      ],
+      "@neotrix/piece-raia-ai": [
+        "packages/pieces/community/raia-ai/src/index.ts"
+      ],
+      "@neotrix/piece-alttextify": [
+        "packages/pieces/community/alttextify/src/index.ts"
+      ],
+      "@neotrix/piece-motiontools": [
+        "packages/pieces/community/motiontools/src/index.ts"
+      ],
+      "@neotrix/piece-formsite": [
+        "packages/pieces/community/formsite/src/index.ts"
+      ],
+      "@neotrix/piece-lofty": [
+        "packages/pieces/community/lofty/src/index.ts"
+      ],
+      "@neotrix/piece-youcanbookme": [
+        "packages/pieces/community/youcanbookme/src/index.ts"
+      ],
+      "@neotrix/piece-esignatures": [
+        "packages/pieces/community/esignatures/src/index.ts"
+      ],
+      "@neotrix/piece-base44": [
+        "packages/pieces/community/base44/src/index.ts"
+      ],
+      "@neotrix/piece-luxury-presence": [
+        "packages/pieces/community/luxury-presence/src/index.ts"
+      ],
+      "@neotrix/piece-signrequest": [
+        "packages/pieces/community/signrequest/src/index.ts"
+      ],
+      "@neotrix/piece-hystruct": [
+        "packages/pieces/community/hystruct/src/index.ts"
+      ],
+      "@neotrix/piece-chatfly": [
+        "packages/pieces/community/chatfly/src/index.ts"
+      ],
+      "@neotrix/piece-azure-blob-storage": [
+        "packages/pieces/community/azure-blob-storage/src/index.ts"
+      ],
+      "@neotrix/piece-metatext": [
+        "packages/pieces/community/metatext/src/index.ts"
+      ],
+      "@neotrix/piece-kudosity": [
+        "packages/pieces/community/kudosity/src/index.ts"
+      ],
+      "@neotrix/piece-neverbounce": [
+        "packages/pieces/community/neverbounce/src/index.ts"
+      ],
+      "@neotrix/piece-mailercheck": [
+        "packages/pieces/community/mailercheck/src/index.ts"
+      ],
+      "@neotrix/piece-vero": [
+        "packages/pieces/community/vero/src/index.ts"
+      ],
+      "@neotrix/piece-digital-pilot": [
+        "packages/pieces/community/digital-pilot/src/index.ts"
+      ],
+      "@neotrix/piece-clearoutphone": [
+        "packages/pieces/community/clearoutphone/src/index.ts"
+      ],
+      "@neotrix/piece-katana": [
+        "packages/pieces/community/katana/src/index.ts"
+      ],
+      "@neotrix/piece-giftbit": [
+        "packages/pieces/community/giftbit/src/index.ts"
+      ],
+      "@neotrix/piece-free-agent": [
+        "packages/pieces/community/free-agent/src/index.ts"
+      ],
+      "@neotrix/piece-lemon-squeezy": [
+        "packages/pieces/community/lemon-squeezy/src/index.ts"
+      ],
+      "@neotrix/piece-qwilr": [
+        "packages/pieces/community/qwilr/src/index.ts"
+      ],
+      "@neotrix/piece-splitwise": [
+        "packages/pieces/community/splitwise/src/index.ts"
+      ],
+      "@neotrix/piece-voipstudio": [
+        "packages/pieces/community/voipstudio/src/index.ts"
+      ],
+      "@neotrix/piece-millionverifier": [
+        "packages/pieces/community/millionverifier/src/index.ts"
+      ],
+      "@neotrix/piece-octopush-sms": [
+        "packages/pieces/community/octopush-sms/src/index.ts"
+      ]
+    },
+    "resolveJsonModule": true
+  },
+  "exclude": ["node_modules", "tmp"]
+}

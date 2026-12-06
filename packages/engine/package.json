@@ -1,0 +1,8 @@
+{
+  "name": "@neotrix/engine",
+  "version": "0.7.0",
+  "type": "commonjs",
+  "dependencies": {
+    "jsep": "1.4.0"
+  }
+}

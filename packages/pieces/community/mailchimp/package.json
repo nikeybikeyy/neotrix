@@ -1,0 +1,7 @@
+{
+  "name": "@neotrix/piece-mailchimp",
+  "version": "0.5.0",
+  "dependencies": {
+    "@mailchimp/mailchimp_marketing": "3.0.80"
+  }
+}

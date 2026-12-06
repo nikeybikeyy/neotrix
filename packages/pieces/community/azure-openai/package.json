@@ -1,0 +1,8 @@
+{
+  "name": "@neotrix/piece-azure-openai",
+  "version": "0.1.0",
+  "dependencies": {
+    "tiktoken": "1.0.11",
+    "@azure/openai": "1.0.0-beta.11"
+  }
+}
